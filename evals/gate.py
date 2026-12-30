@@ -71,7 +71,7 @@ def main() -> int:
     counts: dict[str, int] = {}
     for row in rejected:
         counts[row["rejection"]] = counts.get(row["rejection"], 0) + 1
-    print(f"gate: REPROVADO ({', '.join(f'{n} {reason}' for reason, n in counts.items())})")
+    print(f"gate: REPROVADO ({', '.join(f'{reason}: {n}' for reason, n in counts.items())})")
     return 1
 
 

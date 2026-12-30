@@ -49,7 +49,7 @@ def http(method: str, url: str, body: dict | None = None, token: str | None = No
         with urllib.request.urlopen(request, timeout=30) as response:
             return response.status, json.loads(response.read() or b"null")
     except urllib.error.HTTPError as exc:
-        return exc.code, exc.read().decode(errors="replace")[:300]
+        return exc.code, " ".join(exc.read().decode(errors="replace").split())[:200]
     except (OSError, ValueError) as exc:
         raise EvaluatorError(f"{method} {url}: {exc}") from exc
 

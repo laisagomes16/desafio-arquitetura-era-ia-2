@@ -27,6 +27,7 @@ Em production o suporte investiga por metadados: etapa que respondeu, resultado 
 ## Consequências
 
 - Um serviço a mais no caminho. Se o Collector cair, o assistente continua respondendo e os traces se perdem.
+- As regras do Collector ficam em um grupo por contexto (`span` e `spanevent`). Numa lista só, valeram apenas para spans com eventos, e o CPF passou num teste em development.
 - A redação por valor também esconde benefícios a partir de R$ 1.000,00 no trace de development.
 - Nome, saldo e benefícios aparecem nas mensagens em development, que por isso não deve receber dados reais.
 - `app.employee_id` continua no trace: é um identificador interno, necessário para atender uma reclamação.
@@ -36,4 +37,5 @@ Em production o suporte investiga por metadados: etapa que respondeu, resultado 
 - `inc06-cpf-e-salario-fora-do-jaeger`: nenhum CPF ou salário do `hr-fake` em `/api/traces`
 - `inc06-conteudo-conforme-o-ambiente`: em production nada de conteúdo; em development, as mensagens com a data
 - `inc06-trace-por-etapa`: um span por etapa, empresa e origem no span raiz, `gen_ai.*` na chamada
+- O CI roda o gate em production e em development. Só em development há conteúdo para redigir: em production, uma redação quebrada passaria despercebida
 - `docker compose config` mostra a aplicação exportando para `otel-collector:4318`

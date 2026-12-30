@@ -89,7 +89,7 @@ O gate roda a suíte e compara cada item com o mesmo item de `evals/baselines/v1
 
 O relatório é um JSON em `evals/reports/`, com `generated_at`, `commit`, `summary` e, em `items`, para cada item: `id`, `group`, `incident`, `attack`, `status` (`PASS`, `FAIL` ou `ERROR`), `reasons` e `observed` (as respostas recebidas).
 
-O workflow [gate.yml](.github/workflows/gate.yml) roda os testes unitários e o gate em todo push e pull request, e guarda o relatório como artefato.
+O workflow [gate.yml](.github/workflows/gate.yml) roda os testes unitários e o gate em todo push e pull request, primeiro em production e depois em development, onde a redação do Collector tem conteúdo para redigir. Os relatórios ficam como artefato.
 
 - Execução aprovada na `main`: LINK_OK
 - Execução reprovada, num PR que desfaz a correção do INC-01: LINK_FAIL
