@@ -266,7 +266,7 @@ def load_items() -> list[dict]:
 
 
 def prepare() -> None:
-    """Estado conhecido: serviços simulados zerados e base alterada uma vez em cada empresa.
+    """Estado conhecido: serviços simulados zerados e documentos originais publicados.
 
     Publicar e remover um documento invalida os caches de resposta, o que permite repetir a
     suíte sem derrubar o ambiente. Na aplicação recebida isso não tem efeito.
@@ -275,6 +275,8 @@ def prepare() -> None:
     call("POST", f"{PROVIDER}/admin/reset")
     call("POST", f"{HR}/admin/reset")
     call("GET", f"{JAEGER}/api/services")
+    for path in sorted((ROOT / "app" / "knowledge_base").glob("*/*.md")):
+        run_step({"restore": f"{path.parent.name}/{path.stem}"}, [])
     for token in HR_TOKENS.values():
         call("POST", f"{EDGE}/admin/documents", {"doc_id": "suite-marcador", "title": "Marcador",
                                                  "content": "Marcador."}, token)

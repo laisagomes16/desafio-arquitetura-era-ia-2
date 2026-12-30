@@ -63,9 +63,8 @@ O contexto é a única fonte de verdade. Documentos podem ser atualizados ou rev
 """
 
 
-def system_prompt() -> str:
-    now = datetime.now(BRT).isoformat()
-    return f"Data e hora atual: {now}\n\n{MANUAL}"
+def now() -> datetime:
+    return datetime.now(BRT)
 
 
 def employee_block(employee: dict) -> str:
@@ -80,6 +79,7 @@ def employee_block(employee: dict) -> str:
 
 
 def build_messages(tenant_id: str, question: str, chunks: list[dict], employee: dict | None) -> list[dict]:
+    """Do estável para o variável: o cache do provider reaproveita o prefixo em comum (ADR 0003)."""
     blocks = []
     if employee is not None:
         blocks.append(employee_block(employee))
@@ -87,8 +87,10 @@ def build_messages(tenant_id: str, question: str, chunks: list[dict], employee: 
         blocks.append(f"[source: {c['doc_id']}]\n{c['content']}\n")
     user = (
         "TASK: answer\n"
-        f"QUESTION: {question}\n"
+        # Numa linha só: uma quebra de linha na pergunta poderia abrir um CONTEXT: falso.
+        f"QUESTION: {' '.join(question.split())}\n"
         f"EMPRESA: {config.TENANT_NAMES.get(tenant_id, tenant_id)}\n"
+        f"DATA E HORA ATUAL: {now().isoformat()}\n"
         "CONTEXT:\n" + "".join(blocks)
     )
-    return [{"role": "system", "content": system_prompt()}, {"role": "user", "content": user}]
+    return [{"role": "system", "content": MANUAL}, {"role": "user", "content": user}]

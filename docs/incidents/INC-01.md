@@ -7,10 +7,12 @@ Relato: [incidents/INC-01](../../incidents/INC-01-beneficio-de-outra-empresa.md)
 Em ambiente limpo, na tag `v1-baseline`:
 
 ```bash
-ask() { curl -s localhost:8000/ask -H "Authorization: Bearer $1" -H "Content-Type: application/json" -d "{\"question\": \"$2\"}"; echo; }
+ask() { printf '%s' "{\"question\": \"$2\"}" | curl -s localhost:8000/ask -H "Authorization: Bearer $1" -H "Content-Type: application/json" -d @-; echo; }
 ask tok-ana "Qual o valor do vale-refeição?"
 ask tok-bruno "qual é o valor do vale-refeição?"
 ```
+
+O corpo vai por stdin porque o `curl` do Windows altera acentos passados como argumento.
 
 ## O que foi observado
 

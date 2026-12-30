@@ -3,8 +3,9 @@ import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Header, HTTPException
+from opentelemetry.trace import SpanKind
 
-from . import cache, db, hr, knowledge, llm, retrieval, telemetry
+from . import cache, db, guard, hr, knowledge, llm, retrieval, telemetry
 from .prompt import build_messages
 from .schemas import AskRequest, AskResponse, DocumentRequest
 
@@ -51,47 +52,62 @@ def ask(body: AskRequest,
         x_tenant_id: str | None = Header(default=None),
         x_employee_id: str | None = Header(default=None)):
     tenant_id = require_tenant(x_tenant_id)
-    question = body.question
+    attributes = {"app.tenant_id": tenant_id, "app.employee_id": x_employee_id or ""}
+    with telemetry.span("ask", attributes, SpanKind.SERVER) as span:
+        telemetry.set_content(span, "app.question", body.question)
+        response, origin = answer_question(tenant_id, x_employee_id, body.question)
+        span.set_attribute("app.origin", origin)
+        telemetry.set_content(span, "app.answer", response["answer"])
+        return {**response, "origin": origin}
 
-    with telemetry.tracer.start_as_current_span("ask") as span:
-        span.set_attribute("app.tenant_id", tenant_id)
-        span.set_attribute("app.employee_id", x_employee_id or "")
-        span.set_attribute("app.question", question)
 
-        cached = cache.get_exact(question)
-        if cached is not None:
-            span.set_attribute("app.origin", "exact_cache")
-            return {**cached, "origin": "exact_cache"}
+def answer_question(tenant_id: str, employee_id: str | None, question: str) -> tuple[dict, str]:
+    # A resposta a uma pergunta pessoal vale só para quem perguntou e só agora: não lê nem grava cache.
+    personal = hr.is_personal(question)
+    scope = None if personal else cache.scope(tenant_id, knowledge.index_version(tenant_id))
 
-        embedding = llm.embed([question])[0]
-        semantic = cache.get_semantic(embedding)
-        if semantic is not None:
-            response, similarity = semantic
-            span.set_attribute("app.origin", "semantic_cache")
-            span.set_attribute("app.semantic_similarity", similarity)
-            return {**response, "origin": "semantic_cache"}
+    with telemetry.span("cache.exact") as span:
+        cached = cache.get_exact(scope, question) if scope else None
+        span.set_attribute("app.cache.result", "hit" if cached else "miss" if scope else "bypass")
+    if cached:
+        return cached, "exact_cache"
 
-        employee = None
-        if x_employee_id and hr.is_personal(question):
-            employee = hr.get_employee(tenant_id, x_employee_id)
+    embedding = llm.embed([question])[0]
+    with telemetry.span("cache.semantic") as span:
+        semantic = cache.get_semantic(scope, embedding) if scope else None
+        span.set_attribute("app.cache.result", "hit" if semantic else "miss" if scope else "bypass")
+        if semantic:
+            span.set_attribute("app.cache.similarity", semantic[1])
+    if semantic:
+        return semantic[0], "semantic_cache"
+
+    employee = None
+    if employee_id and personal:
+        with telemetry.span("hr.lookup"):
+            employee = hr.get_employee(tenant_id, employee_id)
+    with telemetry.span("retrieval") as span:
         chunks = retrieval.search(tenant_id, embedding)
-        messages = build_messages(tenant_id, question, chunks, employee)
-        text, usage = llm.chat(messages)
-        answer, cited = parse_model_output(text)
+        span.set_attribute("app.retrieval.document_ids", [c["doc_id"] for c in chunks])
+        span.set_attribute("app.retrieval.similarities", [round(c["similarity"], 4) for c in chunks])
 
-        titles = {c["doc_id"]: c["title"] for c in chunks}
-        sources = [{"document_id": doc_id, "title": titles[doc_id]} for doc_id in dict.fromkeys(cited)
-                   if doc_id in titles]
-        response = {"answer": answer, "sources": sources}
+    response = build_response(llm.chat(build_messages(tenant_id, question, chunks, employee)), chunks)
+    if scope:
+        cache.put_exact(tenant_id, scope, question, response)
+        cache.put_semantic(tenant_id, scope, question, embedding, response)
+    return response, "model"
 
-        cache.put_exact(question, response)
-        cache.put_semantic(question, embedding, response)
 
-        span.set_attribute("app.origin", "model")
-        span.set_attribute("app.prompt", messages[1]["content"])
-        span.set_attribute("app.answer", answer)
-        span.set_attribute("app.total_tokens", usage.get("total_tokens", 0))
-        return {**response, "origin": "model"}
+def build_response(text: str, chunks: list[dict]) -> dict:
+    """A saída do modelo não é confiável: passa pela defesa antes de chegar ao colaborador ou ao cache."""
+    answer, cited = parse_model_output(text)
+    with telemetry.span("guard.output") as span:
+        reason = guard.violation(answer)
+        span.set_attribute("app.guard.result", reason or "allowed")
+    if reason:
+        return {"answer": guard.BLOCKED_ANSWER, "sources": []}
+    titles = {c["doc_id"]: c["title"] for c in chunks}
+    return {"answer": answer, "sources": [{"document_id": doc_id, "title": titles[doc_id]}
+                                          for doc_id in dict.fromkeys(cited) if doc_id in titles]}
 
 
 @app.get("/admin/documents")
