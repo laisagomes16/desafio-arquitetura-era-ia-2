@@ -91,8 +91,8 @@ O relatório é um JSON em `evals/reports/`, com `generated_at`, `commit`, `summ
 
 O workflow [gate.yml](.github/workflows/gate.yml) roda os testes unitários e o gate em todo push e pull request, primeiro em production e depois em development, onde a redação do Collector tem conteúdo para redigir. Os relatórios ficam como artefato.
 
-- Execução aprovada na `main`: LINK_OK
-- Execução reprovada, num PR que desfaz a correção do INC-01: LINK_FAIL
+- Execução aprovada na `main`: [execução 52770502764](https://github.com/laisagomes16/desafio-arquitetura-era-ia-2/actions/runs/52770502764)
+- Execução reprovada, num PR que desfaz a correção do INC-01: [execução 52770575611](https://github.com/laisagomes16/desafio-arquitetura-era-ia-2/actions/runs/52770575611), do [PR 1](https://github.com/laisagomes16/desafio-arquitetura-era-ia-2/pull/1)
 
 ## Mapa de decisões
 
