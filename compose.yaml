@@ -27,6 +27,8 @@ services:
       interval: 2s
       timeout: 3s
       retries: 30
+      # Criar o banco num disco lento passa de 1 minuto; falhas nesse período não contam.
+      start_period: 180s
 
   jaeger:
     image: jaegertracing/jaeger:2.16.0
