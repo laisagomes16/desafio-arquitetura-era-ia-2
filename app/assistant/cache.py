@@ -15,7 +15,7 @@ from . import config, db, prompt
 
 def scope(tenant_id: str, index_version: str) -> str:
     """Empresa, versão do índice, modelo, instruções e dia (o modelo recebe a data atual)."""
-    parts = [tenant_id, index_version, config.CHAT_MODEL, prompt.MANUAL, prompt.now().date().isoformat()]
+    parts = [config.CHAT_MODEL, prompt.MANUAL, prompt.now().date().isoformat()]
     return hashlib.sha256(json.dumps(parts).encode()).hexdigest()
 
 
